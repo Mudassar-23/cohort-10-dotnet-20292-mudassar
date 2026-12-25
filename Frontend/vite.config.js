@@ -80,7 +80,7 @@ function loadLocalAspNetDevCertPem() {
     execFileSync(
       dotnetExe,
       ["dev-certs", "https", "-ep", certPath, "--format", "Pem"],
-      { stdio: "ignore" }
+      { stdio: "ignore", timeout: 5000 }
     );
     return fs.existsSync(certPath) ? fs.readFileSync(certPath, "utf8") : undefined;
   } catch (err) {
