@@ -45,17 +45,22 @@ function validateApiTarget(targetUrl) {
 
 function resolveDotnetExecutable() {
   const exeName = process.platform === "win32" ? "dotnet.exe" : "dotnet";
-  const pathDirs = (process.env.PATH || "").split(path.delimiter).filter(Boolean);
-  const candidates = [
-    ...(process.env.DOTNET_ROOT ? [path.join(process.env.DOTNET_ROOT, exeName)] : []),
-    ...(process.platform === "win32"
+  const pathDirs = (process.env.PATH || "")
+    .split(path.delimiter)
+    .map((entry) => entry.trim().replace(/^"(.*)"$/, "$1"))
+    .filter(Boolean);
+  const fixedFallbacks =
+    process.platform === "win32"
       ? [
           path.join(process.env.ProgramFiles || String.raw`C:\Program Files`, "dotnet", exeName),
           path.join(process.env["ProgramFiles(x86)"] || String.raw`C:\Program Files (x86)`, "dotnet", exeName),
         ]
-      : ["/usr/bin/dotnet", "/usr/local/share/dotnet/dotnet", "/usr/share/dotnet/dotnet"]),
-    path.join(os.homedir(), ".dotnet", exeName),
+      : ["/usr/bin/dotnet", "/usr/local/share/dotnet/dotnet", "/usr/share/dotnet/dotnet"];
+  const candidates = [
+    ...(process.env.DOTNET_ROOT ? [path.join(process.env.DOTNET_ROOT, exeName)] : []),
     ...pathDirs.map((dir) => path.join(dir, exeName)),
+    ...fixedFallbacks,
+    path.join(os.homedir(), ".dotnet", exeName),
   ];
 
   return candidates.find((candidate) => {
@@ -88,16 +93,13 @@ function loadLocalAspNetDevCertPem() {
     return undefined;
   } finally {
     if (tempDir) {
-      fs.rmSync(tempDir, { recursive: true, force: true });
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch (err) {
+        console.warn(`[vite] Unable to remove temporary certificate directory: ${err.message}`);
+      }
     }
   }
-}
-
-function getDefaultCaCertificates() {
-  if (typeof tls.getCACertificates === "function") {
-    return tls.getCACertificates("default");
-  }
-  return tls.rootCertificates;
 }
 
 function createProxyAgent({ caPath, inlineCaPem }) {
@@ -110,7 +112,11 @@ function createProxyAgent({ caPath, inlineCaPem }) {
     }
   }
   if (inlineCaPem) {
-    return new https.Agent({ ca: [...getDefaultCaCertificates(), inlineCaPem] });
+    if (typeof tls.getCACertificates !== "function") {
+      console.warn("[vite] Automatic dev certificate needs tls.getCACertificates (Node 22.15, 23.10 or later); skipping.");
+      return undefined;
+    }
+    return new https.Agent({ ca: [...tls.getCACertificates("default"), inlineCaPem] });
   }
   return undefined;
 }
