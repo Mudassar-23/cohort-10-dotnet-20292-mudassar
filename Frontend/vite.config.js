@@ -43,7 +43,7 @@ function validateApiTarget(targetUrl) {
   );
 }
 
-function resolveDotnetExecutable() {
+function resolveDotnetExecutables() {
   const exeName = process.platform === "win32" ? "dotnet.exe" : "dotnet";
   const pathDirs = (process.env.PATH || "")
     .split(path.delimiter)
@@ -63,7 +63,7 @@ function resolveDotnetExecutable() {
     path.join(os.homedir(), ".dotnet", exeName),
   ];
 
-  return candidates.find((candidate) => {
+  return [...new Set(candidates)].filter((candidate) => {
     try {
       fs.accessSync(candidate, fs.constants.X_OK);
       return fs.statSync(candidate).isFile();
@@ -73,11 +73,7 @@ function resolveDotnetExecutable() {
   });
 }
 
-function loadLocalAspNetDevCertPem() {
-  const dotnetExe = resolveDotnetExecutable();
-  if (!dotnetExe) {
-    return undefined;
-  }
+function exportDevCertWithExecutable(dotnetExe) {
   let tempDir;
   try {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "taskflow-dev-cert-"));
@@ -89,7 +85,7 @@ function loadLocalAspNetDevCertPem() {
     );
     return fs.existsSync(certPath) ? fs.readFileSync(certPath, "utf8") : undefined;
   } catch (err) {
-    console.warn(`[vite] Unable to export ASP.NET Core dev certificate: ${err.message}`);
+    console.warn(`[vite] Unable to export ASP.NET Core dev certificate with "${dotnetExe}": ${err.message}`);
     return undefined;
   } finally {
     if (tempDir) {
@@ -100,6 +96,20 @@ function loadLocalAspNetDevCertPem() {
       }
     }
   }
+}
+
+function loadLocalAspNetDevCertPem() {
+  if (typeof tls.getCACertificates !== "function") {
+    console.warn("[vite] Automatic dev certificate needs tls.getCACertificates (Node 22.15, 23.10 or later); skipping.");
+    return undefined;
+  }
+  for (const dotnetExe of resolveDotnetExecutables()) {
+    const pem = exportDevCertWithExecutable(dotnetExe);
+    if (pem) {
+      return pem;
+    }
+  }
+  return undefined;
 }
 
 function createProxyAgent({ caPath, inlineCaPem }) {
