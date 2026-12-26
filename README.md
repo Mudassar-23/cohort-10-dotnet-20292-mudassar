@@ -34,8 +34,7 @@ cohort-10-dotnet-20292-mudassar/
 │   └── workflows/
 │       └── sonarqube.yml                             # GitHub Actions CI: build, xUnit + coverage/TRX, ESLint, Vite build, SonarQube scan
 ├── docker-compose.sonarqube.yml                      # Local SonarQube LTS Community + PostgreSQL 16 (127.0.0.1:9000)
-├── project_readme.md                                 # Full project documentation (this file)
-├── README.md                                         # Repository overview
+├── README.md                                         # Full project documentation (this file)
 ├── scripts/
 │   └── run-sonar.ps1                                 # Local SonarQube Scanner runner for .NET + OpenCover/TRX
 │
